@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHOP TEST - AUTO NO NAP</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        :root { --main: #00f2ff; --gold: #ffcc00; --bg: #0d0d16; }
+        body { background: var(--bg); color: white; font-family: 'Segoe UI', sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .container { background: #161625; padding: 30px; border-radius: 15px; border: 1px solid #333; width: 100%; max-width: 360px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        h2 { color: var(--main); margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1px; }
+        input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #444; background: #000; color: #fff; box-sizing: border-box; outline: none; }
+        input:focus { border-color: var(--main); }
+        button { width: 100%; padding: 12px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 10px; text-transform: uppercase; }
+        .btn-main { background: var(--main); color: #000; }
+        .btn-switch { background: none; color: #888; font-size: 12px; text-decoration: underline; margin-top: 15px; }
+        .balance { font-size: 32px; color: var(--gold); font-weight: bold; margin: 10px 0; }
+        .qr-area { background: #fff; padding: 10px; border-radius: 10px; margin-top: 15px; }
+        .memo-box { background: #000; color: var(--gold); padding: 10px; border-radius: 5px; font-weight: bold; border: 1px dashed var(--gold); margin: 10px 0; font-size: 18px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="auth-box">
+        <h2 id="title">ĐĂNG NHẬP</h2>
+        <input type="text" id="user" placeholder="Tên tài khoản..." oninput="this.value = this.value.toLowerCase().replace(/\s/g, '')">
+        <input type="password" id="pass" placeholder="Mật khẩu...">
+        <button class="btn-main" onclick="handleAuth()">XÁC NHẬN</button>
+        <button class="btn-switch" id="switch-btn" onclick="toggleMode()">Chưa có nick? Đăng ký ngay</button>
+    </div>
+
+    <div id="shop-box" style="display:none;">
+        <h3>Chào, <span id="user-name" style="color:var(--main)"></span></h3>
+        <p style="font-size: 12px; color: #888;">Số dư tài khoản:</p>
+        <div class="balance"><span id="user-bal">0</span> <small style="font-size:14px">đ</small></div>
+        
+        <div style="border-top: 1px solid #333; padding-top: 15px; margin-top: 10px;">
+            <p style="font-size: 14px; margin: 0;">NẠP TIỀN TỰ ĐỘNG 24/7</p>
+            <div style="font-size: 11px; color: #aaa; margin-top: 5px;">Nội dung chuyển khoản (Tên User):</div>
+            <div class="memo-box" id="memo-show"></div>
+            
+            <div class="qr-area">
+                <img id="qr-img" src="" style="width: 100%; max-width: 200px;">
+            </div>
+            
+            <p style="font-size: 11px; color: #666; margin-top: 10px;">Chuyển đúng nội dung để hệ thống tự cộng tiền.</p>
+            <button onclick="location.reload()" style="background:none; color:#ff4444; font-size:11px;">Đăng xuất</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // CẤU HÌNH FIREBASE - ĐÃ THAY API KEY CHUẨN
+    const firebaseConfig = {
+        apiKey: "AIzaSyBk6R1TDZeAxh37JQLgL_6Wl0v8m8Sg0",
+        authDomain: "shopctv-61f96.firebaseapp.com",
+        databaseURL: "https://shopctv-61f96-default-rtdb.asia-southeast1.firebasedatabase.app/",
+        projectId: "shopctv-61f96",
+        appId: "1:610663182342:web:83e255ec7921609395f190"
+    };
+
+    if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
+    const db = firebase.database();
+    let isLogin = true;
+
+    function toggleMode() {
+        isLogin = !isLogin;
+        document.getElementById('title').innerText = isLogin ? "ĐĂNG NHẬP" : "ĐĂNG KÝ";
+        document.getElementById('switch-btn').innerText = isLogin ? "Chưa có nick? Đăng ký ngay" : "Đã có nick? Đăng nhập";
+    }
+
+    function handleAuth() {
+        const u = document.getElementById('user').value.trim();
+        const p = document.getElementById('pass').value.trim();
+        if(!u || !p) return alert("Vui lòng nhập đầy đủ!");
+
+        const ref = db.ref('users_shop1/' + u);
+
+        if(isLogin) {
+            // ĐĂNG NHẬP
+            ref.once('value', (s) => {
+                const data = s.val();
+                if(data && String(data.password) === String(p)) {
+                    showShop(u);
+                } else {
+                    alert("Tài khoản hoặc mật khẩu không đúng!");
+                }
+            });
+        } else {
+            // ĐĂNG KÝ
+            ref.once('value', (s) => {
+                if(s.exists()) return alert("Tên tài khoản này đã tồn tại!");
+                ref.set({ password: p, balance: 0 }).then(() => {
+                    alert("Đăng ký thành công! Đang chuyển về Đăng nhập.");
+                    toggleMode();
+                });
+            });
+        }
+    }
+
+    function showShop(name) {
+        document.getElementById('auth-box').style.display = 'none';
+        document.getElementById('shop-box').style.display = 'block';
+        document.getElementById('user-name').innerText = name;
+        
+        // --- NỘI DUNG CHỈ CÓ TÊN USER ---
+        const memo = name; 
+        document.getElementById('memo-show').innerText = memo;
+        document.getElementById('qr-img').src = `https://img.vietqr.io/image/MB-0588807300000-compact2.png?amount=0&addInfo=${encodeURIComponent(memo)}`;
+
+        // Tự động cập nhật tiền khi Firebase thay đổi
+        db.ref('users_shop1/' + name + '/balance').on('value', (s) => {
+            document.getElementById('user-bal').innerText = (s.val() || 0).toLocaleString();
+        });
+    }
+</script>
+</body>
+</html>
